@@ -9,16 +9,9 @@ llm = ChatGoogleGenerativeAI(
     google_api_key=API_KEY
 )
 
+# llm = ChatGroq(
+#                 model="openai/gpt-oss-120b",
+#                 # model="openai/gpt-oss-20b",
+#                 groq_api_key=GROQ_API_KEY,
+#                 temperature=0.1)
 
-    # document_tool = Tool(
-    #     name="Document QA System",
-    #     func=run_qa_and_print_sources,
-    #     description=f"""
-    #     Use this tool as your primary and preferred source for answering questions about the provided document: '{args.pdf}'.
-    #     This document contains the Supreme Court syllabus and opinion on the Google v. Oracle case,
-    #     making it an authoritative source for topics like the Java SE API, copyright law, and the 'fair use' doctrine.
-    #     """
-    # )
-    # In app.py, find and replace the document_tool creation with this:
-
-    # In app.py, find and replace the document_tool creation with this:

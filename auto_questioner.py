@@ -61,19 +61,3 @@ def create_contextual_question(user_input: str, last_follow_up: str) -> str:
     """
     return llm.invoke(prompt).content.strip()
 
-
-
-# from llm_config import llm
-
-# def generate_follow_up(summary, user_question):
-#     prompt = f"""
-# You are a helpful legal assistant. Based on this summary of a document:
-# \"\"\"{summary}\"\"\"
-
-# And the user's question:
-# \"\"\"{user_question}\"\"\"
-
-# Ask a follow-up question that explores or challenges the user's understanding. Your tone should be curious and slightly argumentative (in a helpful way).
-# """
-#     return llm.invoke(prompt).content
- 

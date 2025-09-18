@@ -31,22 +31,3 @@ def load_and_split_pdf(path: str, chunk_size: int, chunk_overlap: int):
         # A general catch-all for other unexpected errors.
         print(f"An unexpected error occurred: {e}")
         return None
-
-
-# from langchain_community.document_loaders import PyPDFLoader
-# from langchain.text_splitter import RecursiveCharacterTextSplitter
-
-
-# def load_and_split_pdf(path: str, chunk_size: int, chunk_overlap: int):
-#     """
-#     Loads a PDF and splits it into chunks based on the provided settings.
-#     """
-#     print(f"📄 Loading and splitting PDF: {path}")
-#     loader = PyPDFLoader(path)
-#     docs = loader.load()        
-    
-#     splitter = RecursiveCharacterTextSplitter(
-#         chunk_size=chunk_size,
-#         chunk_overlap=chunk_overlap
-#     )
-#     return splitter.split_documents(docs)
