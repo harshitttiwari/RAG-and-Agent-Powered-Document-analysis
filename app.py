@@ -110,13 +110,12 @@ def main():
             else:
                 last_follow_up_question = None
 
-        except Exception as e:
-            print(f"🔴 An error occurred during agent execution: {e}")
-            last_follow_up_question = None
-        
         except KeyboardInterrupt:
-             print("\n👋 Exiting due to user interruption. Bye.")
+             print("\n� Exiting due to user interruption. Bye.")
              break
+        except Exception as e:
+            print(f"� An error occurred during agent execution: {e}")
+            last_follow_up_question = None
 
 if __name__ == "__main__":
     main()

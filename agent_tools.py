@@ -38,7 +38,9 @@ def initialize_router_agent(document_tool: Tool):
         agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
         verbose=True,
         # It tells the agent to return its steps.
-        return_intermediate_steps=True 
-    )
+        return_intermediate_steps=True,
+        # Handle parsing errors gracefully
+        handle_parsing_errors=True
+     )
     print("\n✅ Router Agent initialized with the following tools:", [tool.name for tool in tools])
     return agent
