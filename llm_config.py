@@ -1,10 +1,13 @@
 # llm_config.py
+import os
+from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
-from config import API_KEY
+
+load_dotenv()
+API_KEY = os.getenv("GOOGLE_API_KEY")
 
 llm = ChatGoogleGenerativeAI(
-    # model="gemini-2.0-flash-lite",
-    model="gemini-2.5-flash",  # Fixed: valid model name
+    model="gemini-2.5-flash",
     temperature=0.2,
     google_api_key=API_KEY
 )

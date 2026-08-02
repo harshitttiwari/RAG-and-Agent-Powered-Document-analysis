@@ -1,46 +1,33 @@
-# # agent_tools.py
-from langchain.agents import initialize_agent, AgentType, Tool
-from langchain_community.utilities import SerpAPIWrapper
+# agent_tools.py
 from langchain_community.tools import DuckDuckGoSearchRun
-from config import SERPAPI_KEY
 from llm_config import llm
 
-def get_web_search_tools():
-    """Returns a list of tools for web searching."""
-    tools = []
-    if SERPAPI_KEY and SERPAPI_KEY != "hidden":
-        serp = SerpAPIWrapper(serpapi_api_key=SERPAPI_KEY)
-        tools.append(
-            Tool(
-                name="SerpAPI",
-                func=serp.run,
-                description="A premium web search engine. Use this for questions about current events, or recent information."
+def run_agent(query: str, document_tool):
+    """Router using Gemini function calling with web search synthesis."""
+    web_tool = DuckDuckGoSearchRun()
+    tools = [document_tool, web_tool]
+    
+    response = llm.bind_tools(tools).invoke(query)
+    
+    if response.tool_calls:
+        tool_call = response.tool_calls[0]
+        tool_name = tool_call["name"]
+        if "duck" in tool_name.lower():
+            # Use query from tool call args if available to strip conversational prefixes like 'okay tell about'
+            search_args = tool_call.get("args", {})
+            search_query = search_args.get("query", search_args.get("__arg1", query)) if isinstance(search_args, dict) else query
+            
+            raw_search = web_tool.run(search_query)
+            
+            # Synthesize web search context with LLM knowledge for a complete, professional answer
+            synthesis_prompt = (
+                f"Answer the user's question: '{query}' clearly, comprehensively, and professionally.\n"
+                f"Use the following web search context if helpful:\n{raw_search}"
             )
-        )
-    tools.append(
-        Tool(
-            name="DuckDuckGo",
-            func=DuckDuckGoSearchRun().run,
-            description="A lightweight web search engine. Use this for simple web searches."
-        )
-    )
-    return tools
+            synthesized_answer = llm.invoke(synthesis_prompt).content.strip()
+            return {"output": synthesized_answer, "intermediate_steps": [(web_tool, raw_search)]}
+            
+    output = document_tool.run(query)
+    return {"output": output, "intermediate_steps": [(document_tool, output)]}
 
-def initialize_router_agent(document_tool: Tool):
-    """
-    Initializes the main router agent with a toolbox.
-    """
-    tools = [document_tool] + get_web_search_tools()
 
-    agent = initialize_agent(
-        tools,
-        llm,
-        agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
-        verbose=True,
-        # It tells the agent to return its steps.
-        return_intermediate_steps=True,
-        # Handle parsing errors gracefully
-        handle_parsing_errors=True
-     )
-    print("\n✅ Router Agent initialized with the following tools:", [tool.name for tool in tools])
-    return agent

@@ -63,15 +63,15 @@ def save_cache_metadata(pdf_path: str, chunk_size: int, chunk_overlap: int, embe
     }
     with open(CACHE_MASTER_FILE, "w") as f:
         json.dump(new_cache_data, f, indent=2)
-    print(f"💾 Saved new cache metadata to: {CACHE_MASTER_FILE}")
+    print(f" Saved new cache metadata to: {CACHE_MASTER_FILE}")
 
 def clear_db_and_cache_metadata():
     """
     Deletes the vector database and the master cache file for a full rebuild.
     """
     if os.path.exists(VECTOR_DB_DIR):
-        print(f"🗑️ Deleting old database at: {VECTOR_DB_DIR}")
+        print(f" Deleting old database at: {VECTOR_DB_DIR}")
         shutil.rmtree(VECTOR_DB_DIR)
     if os.path.exists(CACHE_MASTER_FILE):
-        print(f"🗑️ Deleting old cache metadata file: {CACHE_MASTER_FILE}")
+        print(f" Deleting old cache metadata file: {CACHE_MASTER_FILE}")
         os.remove(CACHE_MASTER_FILE)

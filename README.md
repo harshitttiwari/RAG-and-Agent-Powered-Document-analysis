@@ -1,242 +1,192 @@
-# RAG and Agent-Powered Document Analysis System
+# 🤖 RAG & Agent-Powered Document Analysis System
 
-A sophisticated document analysis and question-answering system that combines **Retrieval-Augmented Generation (RAG)** with **intelligent agent routing** to provide comprehensive answers using both document content and live web search.
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![LangChain](https://img.shields.io/badge/LangChain-v0.3-green.svg)](https://www.langchain.com/)
+[![Google Gemini](https://img.shields.io/badge/Model-Gemini%202.5%20Flash-orange.svg)](https://ai.google.dev/)
+[![ChromaDB](https://img.shields.io/badge/VectorDB-Chroma-purple.svg)](https://www.trychroma.com/)
+[![License](https://img.shields.io/badge/License-MIT-brightgreen.svg)](LICENSE)
 
-## 🚀 Features
+An end-to-end, intelligent document Q&A and analysis platform that combines **Retrieval-Augmented Generation (RAG)** with an **Autonomous LLM Router Agent**. The system dynamically routes user questions between local document vector search and live web search using **Google Gemini Function Calling**, maintains multi-turn conversation memory, automatically generates follow-up questions, and implements smart SHA-256 fingerprint caching.
 
-- **Document Q&A**: Ask questions about uploaded PDF documents with semantic search
-- **Intelligent Agent Routing**: Automatically chooses between document search and web search
-- **Conversational AI**: Generates follow-up questions for deeper exploration
-- **Smart Caching**: Avoids recomputing embeddings when documents haven't changed
-- **Multiple Search Sources**: Integrates SerpAPI, DuckDuckGo, and document retrieval
-- **Free Embeddings**: Uses HuggingFace transformers (no API costs)
-- **Multi-Query Retrieval**: Generates multiple search queries for better document coverage
+---
 
-## 🏗️ Architecture
+## 🌟 Key Features
 
-### Core Components
+- 📄 **PDF Loading & Semantic Chunking**: Loads PDF documents using `PyPDFLoader` and splits them into semantically cohesive text chunks using `RecursiveCharacterTextSplitter`.
+- 🧠 **Free Local Embeddings**: Uses HuggingFace's `sentence-transformers/all-MiniLM-L6-v2` model locally for zero-cost, high-performance document embedding.
+- 🗄️ **Persistent Chroma Vector DB**: Stores document embeddings locally in ChromaDB for fast vector similarity search ($k=12$).
+- ⚡ **Smart SHA-256 Fingerprint Caching**: Calculates a combined hash of document content, chunking configuration, and embedding model. Automatically skips database rebuilding unless document content or settings change.
+- 🔀 **Intelligent Tool Router Agent**: Uses **Gemini function calling** (`bind_tools`) to automatically select between:
+  - **`Document_QA_System`**: Primary authority for document-specific Q&A.
+  - **`DuckDuckGoSearchRun`**: Live web search synthesis for general, real-time, or external topics.
+- 💬 **Conversational Memory**: Integrates `ConversationSummaryBufferMemory` to maintain context over long chat sessions without exceeding context windows.
+- ❓ **Autonomous Auto-Questioner**:
+  - Classifies user intent on follow-ups (`answer_to_follow_up` vs. `new_question`).
+  - Rephrases brief user replies (e.g., *"yes"*, *"explain more"*) into complete, standalone search queries.
+  - Generates insightful follow-up questions after document answers to encourage deeper exploration.
 
-```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   PDF Loader    │───▶│  Vector Database │───▶│   QA Chain      │
-│                 │    │    (Chroma)      │    │                 │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                                │                        │
-                                ▼                        ▼
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│ Cache Handler   │    │   Embeddings     │    │ Agent Router    │
-│                 │    │ (HuggingFace)    │    │                 │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                                                         │
-                                                         ▼
-                                               ┌─────────────────┐
-                                               │  Web Search     │
-                                               │ (SerpAPI/DDG)   │
-                                               └─────────────────┘
-```
+---
 
-### Technologies Used
-
-- **LangChain**: Orchestrates LLM chains and agent workflows
-- **Google Gemini**: Primary language model for chat and reasoning
-- **HuggingFace Transformers**: Free sentence embeddings
-- **Chroma**: Local vector database for document chunks
-- **SerpAPI/DuckDuckGo**: Live web search capabilities
-- **PyPDF**: PDF document processing
-
-## 📋 Prerequisites
-
-- Python 3.8+
-- Git
-
-## 🔧 Installation
-
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/harshitttiwari/RAG-and-Agent-Powered-Document-analysis.git
-   cd RAG-and-Agent-Powered-Document-analysis
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Set up configuration**:
-   - Copy `config.py.example` to `config.py` (if provided)
-   - Or create `config.py` with your API keys:
-   ```python
-   # config.py
-   API_KEY = "your_google_api_key_here"
-   GROQ_API_KEY = "your_groq_api_key_here"  # Optional
-   SERPAPI_KEY = "your_serpapi_key_here"     # Optional
-   
-   # Document processing settings
-   CHUNK_SIZE = 1000
-   CHUNK_OVERLAP = 300
-   EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-   ```
-
-4. **Get API Keys**:
-   - **Google API Key**: Get from [Google AI Studio](https://aistudio.google.com/app/apikey)
-   - **SerpAPI Key** (Optional): Get from [SerpAPI](https://serpapi.com/)
-   - **Groq API Key** (Optional): Get from [Groq](https://groq.com/)
-
-## 🚀 Usage
-
-### Basic Usage
-
-1. **Run with default PDF**:
-   ```bash
-   python app.py
-   ```
-
-2. **Run with specific PDF**:
-   ```bash
-   python app.py --pdf your_document.pdf
-   ```
-
-3. **Force rebuild vector database**:
-   ```bash
-   python app.py --rebuild
-   ```
-
-### Example Session
+## 🏗️ Architecture & Data Flow
 
 ```
-🔍 System ready. Ask any question about the document or the web.
-
-📝 Your Question (or type 'exit'):
-> What is the main topic of this document?
-
-🤖 Agent Answer:
-This document appears to be a medical case study discussing...
-
-🤖 Follow-Up Question:
-Would you like me to explain any specific medical terms mentioned?
-
-📝 Your Question (or type 'exit'):
-> What is machine learning?
-
-🤖 Agent Answer:
-[Searches web for current information about machine learning...]
-
-📝 Your Question (or type 'exit'):
-> exit
+                      +-----------------------------+
+                      |     User Prompt / Query     |
+                      +-----------------------------+
+                                     |
+                                     v
+                      +-----------------------------+
+                      |  Auto-Questioner Contextual |
+                      |    Intent Classifier &      |
+                      |     Query Rephraser         |
+                      +-----------------------------+
+                                     |
+                                     v
+                      +-----------------------------+
+                      |    Gemini Function Router   |
+                      |   (llm.bind_tools Agent)    |
+                      +-----------------------------+
+                               /           \
+                              /             \
+        (Document Intent)    /               \    (Web / General Intent)
+                            v                 v
+          +-----------------------+     +-----------------------+
+          |  Document_QA_System   |     | DuckDuckGo Web Search |
+          +-----------------------+     +-----------------------+
+          | - Vector Similarity   |     | - Live Web Fetching   |
+          | - ChromaDB Retrieval  |     | - Gemini Synthesis    |
+          | - RAG Chain + Memory  |     +-----------------------+
+          +-----------------------+                 |
+                      |                             |
+                      v                             |
+          +-----------------------+                 |
+          |  Follow-Up Generator  |                 |
+          +-----------------------+                 |
+                      |                             |
+                      +--------------+--------------+
+                                     |
+                                     v
+                      +-----------------------------+
+                      |   Formatted Agent Output    |
+                      +-----------------------------+
 ```
+
+---
 
 ## 📁 Project Structure
 
 ```
 document_analysis/
-├── app.py                 # Main application entry point
-├── agent_tools.py         # Web search tools and agent initialization
-├── auto_questioner.py     # Conversational AI and follow-up generation
-├── cache_handler.py       # Smart caching system
-├── config.py              # Configuration and API keys
-├── llm_config.py          # LLM model configuration
-├── pdf_loader.py          # PDF processing and chunking
-├── qa_chain.py            # Question-answering chain setup
-├── vectordb.py            # Vector database management
+├── app.py                 # CLI entry point, agent loop, and Q&A orchestration
+├── agent_tools.py         # Gemini Function Calling Router & Web Search synthesis
+├── qa_chain.py            # Conversational RAG chain & Summary Buffer Memory
+├── auto_questioner.py     # Follow-up generation, intent classification & query rephrasing
+├── vectordb.py            # ChromaDB vector store creation and loading
+├── pdf_loader.py          # PDF document loading & recursive character splitting
+├── cache_handler.py       # SHA-256 fingerprint generation & cache validation
+├── llm_config.py          # Google Gemini LLM initialization (gemini-2.5-flash)
+├── laws.pdf               # Default sample PDF document (Google v. Oracle legal opinion)
+├── cache_master.json      # Single source of truth for cache metadata fingerprint
+├── chroma_db/             # Local Chroma vector database storage directory
 ├── requirements.txt       # Python dependencies
-├── .gitignore            # Git ignore rules
-└── README.md             # This file
+├── .env                   # Environment variables (API Keys)
+└── README.md              # Project documentation
 ```
-
-## 🔄 How It Works
-
-1. **Document Processing**:
-   - PDF is loaded and split into overlapping chunks
-   - Chunks are embedded using HuggingFace sentence transformers
-   - Embeddings are stored in a local Chroma vector database
-
-2. **Smart Caching**:
-   - System generates fingerprints based on document content and settings
-   - Automatically rebuilds only when document or configuration changes
-
-3. **Question Answering**:
-   - User question triggers the agent router
-   - Agent decides between document search and web search
-   - Multi-query retrieval finds relevant document chunks
-   - LLM generates comprehensive answers with sources
-
-4. **Conversational Flow**:
-   - System generates relevant follow-up questions
-   - Tracks conversation context
-   - Handles short user replies intelligently
-
-## ⚙️ Configuration
-
-### Embedding Models
-
-You can switch between different embedding models in `config.py`:
-
-```python
-# Free options (no API key needed)
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"  # Fast, lightweight
-EMBEDDING_MODEL = "sentence-transformers/all-mpnet-base-v2"  # Better quality
-
-# Paid options (require API keys)
-EMBEDDING_MODEL = "models/embedding-001"  # Google Gemini embeddings
-```
-
-### Document Processing
-
-```python
-CHUNK_SIZE = 1000        # Size of text chunks
-CHUNK_OVERLAP = 300      # Overlap between chunks
-```
-
-## 🛠️ Troubleshooting
-
-### Common Issues
-
-1. **API Quota Exceeded**:
-   - Switch to HuggingFace embeddings (free)
-   - Wait for quota reset
-   - Upgrade API plan
-
-2. **Embedding Dimension Mismatch**:
-   ```bash
-   python app.py --rebuild
-   ```
-
-3. **PDF Loading Issues**:
-   - Ensure PDF is not password-protected
-   - Check file path and permissions
-
-4. **Module Import Errors**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 🙏 Acknowledgments
-
-- [LangChain](https://langchain.com/) for the excellent framework
-- [HuggingFace](https://huggingface.co/) for free, high-quality embeddings
-- [Chroma](https://www.trychroma.com/) for the vector database
-- [Google](https://ai.google.dev/) for the Gemini language models
-
-## 📞 Support
-
-If you encounter any issues or have questions:
-
-1. Check the [Issues](https://github.com/harshitttiwari/RAG-and-Agent-Powered-Document-analysis/issues) page
-2. Create a new issue with detailed description
-3. Contact: [your-email@example.com]
 
 ---
 
-**Built with ❤️ for intelligent document analysis**
+## 🛠️ Tech Stack & Dependencies
+
+| Component | Technology / Library | Description |
+| :--- | :--- | :--- |
+| **LLM Engine** | `langchain-google-genai` | Google Gemini 2.5 Flash (`gemini-2.5-flash`) |
+| **Orchestration** | `langchain` / `langchain-core` | Chain composition & tool binding |
+| **Embeddings** | `langchain-huggingface` | `sentence-transformers/all-MiniLM-L6-v2` |
+| **Vector DB** | `langchain-chroma` / `chromadb` | Local persistent vector storage |
+| **Document Loader** | `pypdf` / `PyPDFLoader` | PDF parsing and document extraction |
+| **Text Splitter** | `RecursiveCharacterTextSplitter` | Text chunking (1000 tokens, 200 overlap) |
+| **Web Search** | `duckduckgo-search` | Live internet search capability |
+| **Environment** | `python-dotenv` | Secure API key management |
+
+---
+
+## ⚙️ Prerequisites & Setup
+
+### 1. Prerequisites
+- Python **3.10+**
+- Google Gemini API Key (Get a free key from [Google AI Studio](https://aistudio.google.com/app/apikey))
+
+### 2. Clone & Install Dependencies
+```bash
+git clone https://github.com/harshitttiwari/RAG-and-Agent-Powered-Document-analysis.git
+cd RAG-and-Agent-Powered-Document-analysis
+pip install -r requirements.txt
+```
+
+### 3. Configure Environment Variables
+Create a `.env` file in the root directory:
+```env
+GOOGLE_API_KEY=your_google_gemini_api_key_here
+```
+
+---
+
+## 🚀 Usage
+
+### Run with Default Document (`laws.pdf`)
+```bash
+python app.py
+```
+
+### Run with a Custom PDF
+```bash
+python app.py --pdf path/to/your_document.pdf
+```
+
+### Force Vector Database Rebuild
+If you update your document content or want to re-index from scratch:
+```bash
+python app.py --rebuild
+```
+or for a custom PDF:
+```bash
+python app.py --pdf custom_doc.pdf --rebuild
+```
+
+---
+
+## 💡 Detailed Component Overview
+
+### 1. Smart Caching (`cache_handler.py`)
+To avoid re-embedding large PDFs on every application startup, the system generates a SHA-256 fingerprint:
+$$\text{Fingerprint} = \text{SHA256}(\text{File Bytes}) + \text{SHA256}(\text{Chunk Size} \parallel \text{Overlap} \parallel \text{Embedding Model})$$
+If the generated fingerprint matches `cache_master.json` and `./chroma_db` exists, the vector store loads instantly from disk.
+
+### 2. Autonomous Router (`agent_tools.py`)
+The system binds `Document_QA_System` and `DuckDuckGoSearchRun` to Gemini using `.bind_tools()`. 
+- For queries related to the document topic (e.g., *"What is declaring code?"*), Gemini selects `Document_QA_System`.
+- For live or web questions (e.g., *"What are the latest AI news?"*), Gemini calls `duckduckgo_search`. The search results are automatically synthesized by Gemini into a clean, natural response.
+
+### 3. Context & Auto-Questioner (`auto_questioner.py`)
+Maintains conversational continuity:
+- **Intent Classifier**: Determines if a user prompt is a direct reply to the previous follow-up question or a brand new topic.
+- **Contextual Rephraser**: Reconstructs brief user replies (e.g., *"tell me more"*) into explicit, context-rich queries before execution.
+- **Follow-Up Generator**: Suggests the next logical exploration question based on the document answer summary.
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Feel free to open issues or submit pull requests.
+
+1. Fork the project
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+Distributed under the MIT License. See `LICENSE` for more information.

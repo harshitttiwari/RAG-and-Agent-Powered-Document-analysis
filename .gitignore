@@ -1,5 +1,6 @@
 # Configuration files with sensitive data
 config.py
+.env
 
 # Python
 __pycache__/
