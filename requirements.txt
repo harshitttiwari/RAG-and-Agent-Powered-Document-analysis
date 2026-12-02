@@ -1,7 +1,6 @@
 langchain
 langchain-core
 langchain-text-splitters
-langchain-google-genai
 langchain-groq
 langchain-chroma
 langchain-huggingface
@@ -10,4 +9,5 @@ chromadb
 sentence-transformers
 rank-bm25
 ddgs
+pydantic
 python-dotenv
