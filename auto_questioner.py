@@ -1,63 +1,66 @@
 # auto_questioner.py
+from typing import Literal
+from pydantic import BaseModel, Field
+from langchain_core.output_parsers import StrOutputParser
 from llm_config import llm
 
+_str_parser = StrOutputParser()
+
+
+class IntentResult(BaseModel):
+    intent: Literal["answer_to_follow_up", "new_question"] = Field(
+        description="Whether the user input is a direct response to the last follow-up question or a new unrelated question."
+    )
+    standalone_question: str = Field(
+        description=(
+            "If intent is 'answer_to_follow_up', rewrite the user's short reply into a complete standalone question "
+            "using the last follow-up question. If intent is 'new_question', return the user input unchanged."
+        )
+    )
+
+
+class FollowUpQuestion(BaseModel):
+    question: str = Field(
+        description="A single concise follow-up question (max 25 words), with no summary, tables, or extra text."
+    )
+
+
+_intent_classifier = llm.with_structured_output(IntentResult)
+_follow_up_generator = llm.with_structured_output(FollowUpQuestion)
+
+
 def generate_follow_up(summary: str, user_question: str) -> str:
-    """Generates a follow-up question based on the context."""
-    prompt = f"""
-You are a helpful assistant. Based on this summary of a document:
-\"\"\"{summary}\"\"\"
+    """Generates a single concise follow-up question using structured output."""
+    prompt = (
+        f"Based on this answer:\n\"\"\"{summary}\"\"\"\n\n"
+        f"And the user's question:\n\"\"\"{user_question}\"\"\"\n\n"
+        "Generate ONE concise follow-up question (max 25 words) that explores the topic further."
+    )
+    return _follow_up_generator.invoke(prompt).question.strip()
 
-And the user's question:
-\"\"\"{user_question}\"\"\"
 
-Ask one insightful, relevant follow-up question that explores the topic further.
-"""
-    return llm.invoke(prompt).content.strip()
+def resolve_follow_up(user_input: str, last_follow_up: str) -> tuple[str, str]:
+    """Classifies intent and rewrites follow-up replies in a single structured LLM call."""
+    prompt = (
+        f"Last Follow-Up Question: \"{last_follow_up}\"\n"
+        f"User Input: \"{user_input}\"\n\n"
+        "1. Determine if User Input is a direct response to Last Follow-Up Question "
+        "(e.g., 'yes', 'tell me more', 'explain that', 'why?', 'give the answer') or a new unrelated question.\n"
+        "2. If 'answer_to_follow_up', rewrite it into a complete standalone question using the Last Follow-Up Question. "
+        "Otherwise return User Input unchanged."
+    )
+    result = _intent_classifier.invoke(prompt)
+    return result.intent, result.standalone_question
+
 
 def classify_intent(user_input: str, last_follow_up: str) -> str:
-    """
-    Classifies the user's intent based on their input and the last follow-up question.
-    """
-    prompt = f"""
-    Analyze the user's input in the context of the 'Last Follow-Up Question' that was asked.
-    Your task is to classify the user's intent.
+    """Classifies the user's intent using structured output."""
+    intent, _ = resolve_follow_up(user_input, last_follow_up)
+    return intent
 
-    Last Follow-Up Question: "{last_follow_up}"
-    User Input: "{user_input}"
-
-    Does the User Input seem like a direct response to the Last Follow-Up Question (e.g., 'yes', 'tell me more', 'explain that', 'why?'), or is it a completely new and unrelated question?
-
-    Respond with ONLY one of the following two classifications:
-    1. answer_to_follow_up
-    2. new_question
-
-    """
-    response = llm.invoke(prompt).content.strip()
-    
-    if "answer_to_follow_up" in response:
-        return "answer_to_follow_up"
-    return "new_question"
 
 def create_contextual_question(user_input: str, last_follow_up: str) -> str:
-    """
-    Creates a complete, standalone question by combining the user's short input
-    with the context of the last follow-up question.
-
-    This is useful when the user's reply is brief or ambiguous (e.g., "yes", "tell me more"),
-    and you want to generate a full question that can be sent to a search or QA system.
-    """
-    prompt = f"""
-    You are an expert at understanding conversation context.
-    A user was asked the following question: "{last_follow_up}"
-    The user responded with this short phrase: "{user_input}"
-
-    Your task is to rephrase the user's short response into a complete, standalone question that can be sent to a search system.
-
-    For example:
-    - If the question was "Did you consider the legal implications?" and the user said "tell me more", you should generate: "Tell me more about the legal implications."
-    - If the question was "Would you like a summary of Section 3?" and the user said "yes please", you should generate: "Please provide a summary of Section 3."
-
-    Generate the complete, standalone question now.
-    """
-    return llm.invoke(prompt).content.strip()
+    """Creates a standalone question from a short follow-up reply."""
+    _, standalone_question = resolve_follow_up(user_input, last_follow_up)
+    return standalone_question
 

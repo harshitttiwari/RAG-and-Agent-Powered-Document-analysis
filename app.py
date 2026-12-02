@@ -7,15 +7,15 @@ from cache_handler import is_cache_valid, save_cache_metadata, clear_db_and_cach
 from vectordb import create_vectordb_from_docs, load_existing_vectordb
 from qa_chain import get_qa_chain
 from agent_tools import run_agent
-from auto_questioner import generate_follow_up, classify_intent, create_contextual_question
+from auto_questioner import generate_follow_up, resolve_follow_up
 from dotenv import load_dotenv
 
 load_dotenv()
 
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 200
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-API_KEY = os.getenv("GOOGLE_API_KEY")
+CHUNK_SIZE = 1200
+CHUNK_OVERLAP = 100
+EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
+API_KEY = os.getenv("GROQ_API_KEY")
 
 def main():
     parser = argparse.ArgumentParser(description="Professional Document Q&A App with Router Agent")
@@ -24,7 +24,7 @@ def main():
     args = parser.parse_args()
 
     if not API_KEY:
-        print(" Error: GOOGLE_API_KEY not found in .env file.")
+        print(" Error: GROQ_API_KEY not found in .env file.")
         return
     
     docs = load_and_split_pdf(args.pdf, CHUNK_SIZE, CHUNK_OVERLAP)
@@ -38,10 +38,11 @@ def main():
         vectordb = load_existing_vectordb(EMBEDDING_MODEL)
     else:
         print(" Cache miss or rebuild forced: Rebuilding database from scratch...")
+        clear_db_and_cache_metadata()
         vectordb = create_vectordb_from_docs(docs, EMBEDDING_MODEL)
         save_cache_metadata(args.pdf, CHUNK_SIZE, CHUNK_OVERLAP, EMBEDDING_MODEL)
 
-    qa_chain = get_qa_chain(vectordb)
+    qa_chain = get_qa_chain(vectordb, docs=docs)
 
     def run_qa_and_print_sources(query: str) -> str:
         response = qa_chain.invoke({"question": query})
@@ -52,7 +53,9 @@ def main():
             for i, doc in enumerate(source_docs):
                 source_preview = doc.page_content[:200].replace("\n", " ") + "..."
                 page = doc.metadata.get('page', 'N/A')
-                print(f"[{i+1}] Page {page}: {source_preview}")
+                section = doc.metadata.get('section', '')
+                sec_label = f" ({section})" if section else ""
+                print(f"[{i+1}] Page {page}{sec_label}: {source_preview}")
             print("---------------------------")
         return answer
     
@@ -89,9 +92,9 @@ def main():
             question_to_process = user_question
             
             if last_follow_up_question:
-                intent = classify_intent(user_question, last_follow_up_question)
+                intent, resolved_question = resolve_follow_up(user_question, last_follow_up_question)
                 if intent == "answer_to_follow_up":
-                    question_to_process = create_contextual_question(user_question, last_follow_up_question)
+                    question_to_process = resolved_question
                     print(f"\n Follow-Up Question:'{question_to_process}'")
 
             response_dict = run_agent(question_to_process, document_tool)

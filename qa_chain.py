@@ -1,39 +1,62 @@
 # qa_chain.py
-from langchain_classic.memory import ConversationSummaryBufferMemory
-from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.messages import AIMessage, HumanMessage, trim_messages
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from llm_config import llm
+from vectordb import HybridRerankRetriever
 
-def get_qa_chain(vectordb, k=12):
-    """Conversational RAG Chain powered by official ConversationSummaryBufferMemory."""
-    retriever = vectordb.as_retriever(search_kwargs={'k': k})
-    memory = ConversationSummaryBufferMemory(llm=llm, max_token_limit=500)
-    
+
+def get_qa_chain(vectordb, docs=None, k: int = 7):
+    """Conversational RAG Chain with Hybrid + Rerank retrieval and core message history."""
+    retriever = HybridRerankRetriever(vectordb, docs=docs, k=k)
+    chat_history = []
+
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are an AI assistant analyzing documents.\nContext:\n{context}\nChat History:\n{history}"),
-        ("human", "{question}")
+        (
+            "system",
+            "You are a precise legal and document analysis assistant. "
+            "Answer the user's question strictly using ONLY the provided Context below. "
+            "Each excerpt is labeled with `[Page X | Section]` (e.g., Majority Opinion, Dissent, Syllabus, Appendix). "
+            "CRITICAL: NEVER attribute statements from a Dissent or Syllabus to 'The Court' or the majority holding—always check the Section label and clearly separate Majority Opinion vs. Dissent. "
+            "Always cite the page number(s) (e.g., [Page 13]) when referencing facts. "
+            "If the answer is not present in the provided Context, say: 'I could not find that information in the provided document.'\n\n"
+            "Context:\n{context}"
+        ),
+        MessagesPlaceholder(variable_name="history"),
+        ("human", "{question}"),
     ])
-    
+
     chain = prompt | llm | StrOutputParser()
 
     class ConversationalRAGChain:
         def invoke(self, input_data) -> dict:
             query = input_data.get("question", input_data.get("query", "")) if isinstance(input_data, dict) else str(input_data)
-            
-            docs = retriever.invoke(query)
-            context = "\n\n".join([d.page_content for d in docs])
-            
-            mem_vars = memory.load_memory_variables({})
-            history_str = mem_vars.get("history", "")
-            
+
+            docs_found = retriever.invoke(query)
+            context_parts = []
+            for d in docs_found:
+                page = d.metadata.get("page", "N/A")
+                section = d.metadata.get("section", "Document")
+                context_parts.append(f"[Page {page} | {section}]\n{d.page_content}")
+            context = "\n\n".join(context_parts)
+
+            trimmed_history = trim_messages(
+                chat_history,
+                max_tokens=10,
+                token_counter=len,
+                strategy="last",
+                start_on="human",
+                include_system=False,
+            )
+
             answer = chain.invoke({
                 "context": context,
-                "history": history_str,
-                "question": query
+                "history": trimmed_history,
+                "question": query,
             })
-            
-            memory.save_context({"input": query}, {"output": answer})
-            return {"result": answer, "answer": answer, "source_documents": docs}
+
+            chat_history.extend([HumanMessage(content=query), AIMessage(content=answer)])
+            return {"result": answer, "answer": answer, "source_documents": docs_found}
 
     return ConversationalRAGChain()
 
